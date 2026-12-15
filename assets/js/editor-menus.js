@@ -243,7 +243,7 @@
 
   // ---------- official publishing (owner only) ----------
   Ed.publish = async function () {
-    if (!W.Online.isOwner) { W.App.toast('Only @Miiso can publish. Your map stays private.', 'err'); return; }
+    if (!W.Online.isOwner) { W.App.toast('Only an admin can publish official maps. Share yours in the Workshop.', 'err'); return; }
     if (this.dirty || this.set.source !== 'user') await this.save(); if (this.dirty) return;
     await W.App.publishSet(this.set);
   };

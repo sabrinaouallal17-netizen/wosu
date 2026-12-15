@@ -1,4 +1,4 @@
-// WOSU! - comments on player profiles. One record per comment; its author is set by WebSim and only the author can delete it.
+// WOSU! - comments on player profiles. One record per comment; its author is set by the server and only the author can delete it.
 // The owner of a profile cannot delete someone else's record, so they hide it with a record of their own.
 (function (W) {
   const U = W.U, C = W.Cloud, PR = W.Prof, el = U.el; const ic = (n, s = 16) => W.icon(n, s);
@@ -10,7 +10,7 @@
     MAX, last: 0,
     allowed(user) { return PR.get(user).comments; },
     list(user) {
-      const gone = new Set(C.col(HIDE).list().filter(r => r && r.commentId && (lower(r.username) === lower(user) || (C.mode === 'websim' && C.trustedModerator(r)))).map(r => String(r.commentId)));
+      const gone = new Set(C.col(HIDE).list().filter(r => r && r.commentId && (lower(r.username) === lower(user) || (C.online && C.trustedModerator(r)))).map(r => String(r.commentId)));
       return C.col(COL).list().filter(r => r && r.id && lower(r.profile) === lower(user) && !gone.has(String(r.id))).map(r => ({ id: String(r.id), username: String(r.username || 'player').slice(0, 40), text: clean(r.text), created: Date.parse(r.created_at) || 0 })).filter(r => r.text).sort((a, b) => b.created - a.created);
     },
     async post(user, text) {

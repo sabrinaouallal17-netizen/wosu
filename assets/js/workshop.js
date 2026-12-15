@@ -7,7 +7,7 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const diffWord = (n) => `${n} difficult${n === 1 ? 'y' : 'ies'}`;
   const hue = (s) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-  const avatar = (name, size = 22) => W.Prof.avatarEl(name, size); // their own picture, else their WebSim picture, else a letter
+  const avatar = (name, size = 22) => W.Prof.avatarEl(name, size); // their own picture, else a letter
   const who = (name, size = 20, cls = '') => { const b = el('button', { class: 'pf-link ' + cls, title: `Open @${name}'s profile` }, avatar(name, size), '@' + name); b.addEventListener('click', (e) => { e.stopPropagation(); W.App.show('profile', { user: name, from: 'workshop' }); }); return b; };
   const media = (m, size = '') => el('span', { class: 'wsm ' + size }, m.hasVideo ? el('span', { class: 'wsm-b video', title: 'Has a background video' }, ic('video', size === 'lg' ? 16 : 12), 'VIDEO') : null, m.hasImage ? el('span', { class: 'wsm-b image', title: 'Has a background image' }, ic('image', size === 'lg' ? 16 : 12), 'IMAGE') : null);
   const dots = (m) => el('span', { class: 'ws-dots' }, ...m.diffs.map(d => el('i', { style: { background: d.c }, title: `${d.v} · ${d.s.toFixed(2)}★` })));
@@ -45,7 +45,7 @@
     go(view, id) { const back = this.view === 'detail' && view === 'browse'; this.view = view; if (id) this.detailId = id; A.play(back ? 'menuback' : 'menuclick', back ? 0.8 : 0.5); this.render(); this.body.scrollTop = 0; },
     moderator() { return C.isOwner || C.mode === 'local'; },
     render() {
-      this.note.textContent = C.mode === 'websim' ? 'Maps uploaded by players. Official maps stay in Play.' : 'Offline test: uploads stay in this browser. On WebSim everyone sees them.';
+      this.note.textContent = C.online ? 'Maps uploaded by players. Official maps stay in Play.' : 'Offline test: uploads stay in this browser. Online, everyone sees them.';
       this.userEl.innerHTML = ''; this.userEl.append(who(C.me(), 30, 'ws-me'));
       const tabs = [['browse', 'Browse', 'grid'], ['feed', 'Feed', 'layers'], ['library', 'My library', 'download'], ['upload', 'Upload', 'upload']]; if (this.canFast()) tabs.push(['fast', 'Fast upload', 'layers']); if (this.moderator()) tabs.push(['reports', 'Reports', 'flag']);
       this.tabs.innerHTML = '';
@@ -111,7 +111,7 @@
       if (WS.hasReported(m.id)) { W.App.toast('You already reported this map. Thanks!', 'ok'); return; }
       let reason = ''; const opts = el('div', { class: 'ws-reasons', role: 'radiogroup', 'aria-label': 'Reason' }); const err = el('p', { class: 'ws-err hidden' }, 'Pick a reason.');
       REASONS.forEach(r => { const b = el('button', { class: 'ws-reason', role: 'radio', 'aria-checked': 'false' }, el('span', { class: 'ws-radio' }), r); b.addEventListener('click', () => { reason = r; U.$$('.ws-reason', opts).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); err.classList.add('hidden'); }); opts.append(b); });
-      const details = el('textarea', { rows: 3, maxlength: 500, placeholder: 'Anything that helps @Miiso check it (optional)', 'aria-label': 'Details' });
+      const details = el('textarea', { rows: 3, maxlength: 500, placeholder: 'Anything that helps the admins check it (optional)', 'aria-label': 'Details' });
       W.App.dialog({ title: 'Report this map', body: el('div', { class: 'ws-report' }, el('p', {}, `Why should “${m.title}” be checked?`), opts, err, details), actions: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Send report', cls: 'pink', onClick: () => { if (!reason) { err.classList.remove('hidden'); return false; } WS.report(m, reason, details.value).then(() => W.App.toast('Report sent. @Miiso will look at it.', 'ok')).catch(e => W.App.toast(e.message, 'err')); } }] });
     },
     async unpublish(m) { if (!(await ask('Unpublish this map?', `${m.title} will disappear from the Workshop for everyone. Players who added it keep their copy.`))) return; try { await WS.unpublish(m); W.App.toast('Unpublished', 'ok'); this.go(this.view === 'detail' ? 'browse' : this.view); } catch (e) { W.App.toast('Could not unpublish: ' + e.message, 'err'); } },
@@ -207,7 +207,7 @@
         const z = el('button', { class: 'ws-bigdrop' }, ic('upload', 36), el('b', {}, 'Drop an .osz here'), el('span', {}, 'or click to choose a file'));
         z.addEventListener('click', () => this.fileInput.click()); left.append(z);
         if (P && P.error) left.append(el('p', { class: 'ws-err' }, `“${P.name}” could not be read: ${P.error}.`));
-        left.append(el('p', { class: 'ws-muted' }, C.mode === 'websim' ? 'Everyone will be able to play what you publish. Only publish maps you made or have permission to share.' : 'Offline test: what you publish stays in this browser. On WebSim everyone can play it.'));
+        left.append(el('p', { class: 'ws-muted' }, C.online ? 'Everyone will be able to play what you publish. Only publish maps you made or have permission to share.' : 'Offline test: what you publish stays in this browser. Online, everyone can play it.'));
       } else if (P.reading) {
         left.append(el('div', { class: 'ws-filebox reading' }, ic('file', 26), el('div', {}, el('b', {}, P.name), el('div', { class: 'ws-muted' }, 'Reading the file…'))));
       } else {
@@ -219,7 +219,7 @@
         const field = (label, key, opts = {}) => { const inp = el(opts.area ? 'textarea' : 'input', Object.assign({ class: 'ws-input', value: P[key] || '', maxlength: opts.max || 120 }, opts.area ? { rows: 3 } : { type: 'text' }, opts.ph ? { placeholder: opts.ph } : {})); if (opts.area) inp.value = P[key] || ''; inp.addEventListener('input', () => { P[key] = inp.value; if (key === 'title') { err.classList.toggle('hidden', !!inp.value.trim()); this.updateCard(); } }); return el('label', { class: 'ws-field' }, el('span', {}, label), inp, opts.hint ? el('small', {}, opts.hint) : null, key === 'title' ? err : null); };
         left.append(el('div', { class: 'ws-two' }, field('Title', 'title', { hint: 'Taken from the map. You can change it.' }), field('Artist', 'artist')), field('Description', 'description', { area: true, max: 1000, ph: 'Tell players what is special about this map (optional)' }), field('Tags', 'tags', { hint: 'Separate tags with commas. They help people find your map.' }));
         left.append(this.editSwitch(P.allowEdit, (v) => { P.allowEdit = v; }));
-        this.progressEl = el('span', { class: 'ws-muted grow' }, C.mode === 'websim' ? 'Everyone will be able to play it. You can unpublish it any time.' : 'Offline test: it stays in this browser.');
+        this.progressEl = el('span', { class: 'ws-muted grow' }, C.online ? 'Everyone will be able to play it. You can unpublish it any time.' : 'Offline test: it stays in this browser.');
         const publish = button('Publish to the Workshop', 'pink', 'upload', async () => {
           if (!(P.title || '').trim()) { err.classList.remove('hidden'); return; }
           publish.disabled = true; cancel.disabled = true;
@@ -233,7 +233,7 @@
       const right = el('aside', { class: 'ws-side' }, el('b', { class: 'ws-ftitle' }, 'Preview'), this.cardEl = el('div'), el('b', { class: 'ws-ftitle' }, 'Your uploads'), this.myUploadsEl);
       this.body.append(left, right); this.updateCard(); this.renderMyUploads();
     },
-    // ---------- fast upload: several .osz at once. Test phase: only @Miiso (and the offline version) has it ----------
+    // ---------- fast upload: several .osz at once. Test phase: admins only (and the offline version) ----------
     FAST_MAX: 5, fast: [],
     canFast() { return C.isOwner || C.mode === 'local'; },
     fastBusy() { return this.fast.some(i => i.state === 'publishing'); },
@@ -253,7 +253,7 @@
       }
     },
     async fastPublish(list) {
-      if (!this.canFast()) { W.App.toast('Fast upload is reserved for @Miiso for now', 'err'); return; }
+      if (!this.canFast()) { W.App.toast('Fast upload is reserved for admins for now', 'err'); return; }
       const go = list.filter(i => i.info && (i.state === 'ready' || i.state === 'error')).slice(0, this.FAST_MAX); if (!go.length) return;
       const stay = (e) => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', stay);
       go.forEach(i => { i.state = 'publishing'; i.text = 'Starting…'; i.k = 0; }); this.paintFast();
@@ -269,7 +269,7 @@
       const input = el('input', { type: 'file', accept: '.osz,.zip', multiple: true, hidden: true }); input.addEventListener('change', () => { const f = [...input.files]; input.value = ''; this.fastAdd(f); });
       this.fastDrop = el('button', { class: 'wf-drop' }); this.fastDrop.addEventListener('click', () => input.click());
       this.fastList = el('div', { class: 'wf-list', role: 'list' }); this.fastFoot = el('div', { class: 'wf-foot' });
-      this.body.append(el('main', { class: 'wf' }, el('h1', {}, 'Fast upload'), el('p', {}, `Publish up to ${this.FAST_MAX} maps at the same time. Titles, tags and covers come from the files. In test: only @Miiso can use it.`), this.fastDrop, input, this.fastList, this.fastFoot)); this.paintFast();
+      this.body.append(el('main', { class: 'wf' }, el('h1', {}, 'Fast upload'), el('p', {}, `Publish up to ${this.FAST_MAX} maps at the same time. Titles, tags and covers come from the files. In test: admins only.`), this.fastDrop, input, this.fastList, this.fastFoot)); this.paintFast();
     },
     paintFast() {
       if (this.view !== 'fast' || !this.fastList || !this.fastList.isConnected) return; const L = this.fast, left = this.FAST_MAX - L.filter(i => i.state !== 'done').length;
@@ -365,7 +365,7 @@
     },
     // ---------- reports (moderation) ----------
     renderReports() {
-      const main = el('main', { class: 'ws-libmain' }, el('div', { class: 'ws-titlerow' }, el('div', { class: 'ws-titles' }, el('h1', {}, 'Reports'), el('p', {}, C.mode === 'websim' ? 'Only you (@Miiso) see this page.' : 'Offline test: on WebSim only @Miiso sees this page.'))));
+      const main = el('main', { class: 'ws-libmain' }, el('div', { class: 'ws-titlerow' }, el('div', { class: 'ws-titles' }, el('h1', {}, 'Reports'), el('p', {}, C.online ? 'Only admins see this page.' : 'Offline test: online, only admins see this page.'))));
       const reps = WS.reports(); const byMap = {}; reps.forEach(r => (byMap[r.mapId] = byMap[r.mapId] || []).push(r));
       if (!reps.length) main.append(this.empty('No open reports', 'When players report a map, it shows up here.', false)), main.lastChild.querySelector('button').remove();
       for (const id in byMap) {

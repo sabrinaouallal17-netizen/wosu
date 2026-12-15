@@ -11,8 +11,9 @@
       const intro = $('#screen-intro'); const sub = intro.querySelector('.intro-sub');
       sub.textContent = 'loading beatmaps…';
       try { await this.loadLibrary((done, total) => { sub.textContent = `loading beatmaps… ${done}/${total}`; }); } catch (e) { console.error(e); this.toast('Could not load the library', 'err'); }
-      try { await W.Online.init(); if (W.Online.available) W.Online.refresh(); } catch (e) { console.warn('online', e); }
+      sub.textContent = 'connecting…';
       try { await W.Cloud.init(); W.WS.watchStats(); } catch (e) { console.warn('cloud', e); }
+      try { await W.Online.init(); if (W.Online.available) W.Online.refresh(); } catch (e) { console.warn('online', e); }
       sub.textContent = 'click anywhere to start';
       intro.addEventListener('click', () => this.begin(), { once: true });
       window.addEventListener('keydown', (e) => { if (this.current === 'intro' && e.key === 'Enter') this.begin(); });
@@ -116,7 +117,7 @@
       return W.Zip.write(entries);
     },
     async publishSet(set) {
-      if (!W.Online.isOwner) { this.toast('Only @Miiso can publish. Your maps stay private.', 'err'); return; }
+      if (!W.Online.isOwner) { this.toast('Only an admin can publish official maps. Share yours in the Workshop.', 'err'); return; }
       try { this.toast('Publishing…'); await W.Online.publish(set); this.toast(`Published for everyone: ${set.meta.title}`, 'ok'); } catch (e) { console.error(e); this.toast('Publishing failed: ' + e.message, 'err'); }
     },
     async unpublishSet(set) { if (!set.onlineRecord) return; if (!(await this.confirm('Unpublish?', `${set.meta.title} will no longer be visible to other players.`))) return; try { await W.Online.unpublish(set.onlineRecord.id); this.toast('Unpublished', 'ok'); } catch (e) { this.toast('Failed: ' + e.message, 'err'); } },
@@ -261,6 +262,37 @@
       let lvl = 1; while (lvl < 200 && req(lvl + 1) <= prof.totalScore) lvl++;
       $('#tb-username').textContent = this.settings.username; $('#tb-userstats').textContent = `Lv${lvl} · ${pp}pp · ${prof.plays} play${prof.plays === 1 ? '' : 's'}`; if (W.UI.Menu.updateUser) W.UI.Menu.updateUser();
     },
+    // ---------- account (online only) ----------
+    openAccount(tab) {
+      const C = W.Cloud;
+      if (C.signedIn) {
+        const body = el('div', { class: 'acc-box' }, el('p', {}, 'Signed in as ', el('b', {}, C.user.username), C.isOwner ? ' (admin)' : ''), el('p', { class: 'pf-muted' }, C.user.email || ''));
+        return this.dialog({ title: 'Your account', body, actions: [{ label: 'Close', cls: 'ghost' }, { label: 'Settings', cls: 'ghost', onClick: () => this.openSettings() }, { label: 'Sign out', cls: 'pink', onClick: () => { C.signOut().then(() => this.toast('Signed out', 'ok'), e => this.toast(e.message, 'err')); } }] });
+      }
+      const mode = tab || 'in'; const signup = mode === 'up';
+      const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'pf-input' }, attrs)); return [el('label', { class: 'pf-field' }, el('span', {}, label), i), i]; };
+      const [fName, name] = field('Player name', { type: 'text', maxlength: 20, autocomplete: 'username', placeholder: '3 to 20 letters, numbers, _ or -' });
+      const [fMail, mail] = field('E-mail', { type: 'email', autocomplete: 'email' });
+      const [fPass, pass] = field('Password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password', placeholder: signup ? 'at least 8 characters' : '' });
+      const err = el('p', { class: 'pf-err hidden', role: 'alert' }); const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); };
+      const submit = el('button', { class: 'btn pink', type: 'submit' }, signup ? 'Create my account' : 'Sign in');
+      const swap = el('button', { class: 'btn ghost', type: 'button' }, signup ? 'I already have an account' : 'Create an account'); swap.addEventListener('click', () => this.openAccount(signup ? 'in' : 'up'));
+      const forgot = el('button', { class: 'btn ghost', type: 'button' }, 'Forgot password');
+      forgot.addEventListener('click', async () => { if (!mail.value.trim()) return fail('type your e-mail first'); try { await C.resetPassword(mail.value.trim()); this.toast('Check your inbox to choose a new password', 'ok'); } catch (e) { fail(e.message); } });
+      const form = el('form', { class: 'acc-form' }, ...(signup ? [fName] : []), fMail, fPass, err, el('div', { class: 'dialog-actions' }, swap, ...(signup ? [] : [forgot]), submit));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); err.classList.add('hidden'); submit.disabled = true;
+        try {
+          if (signup) {
+            if (pass.value.length < 8) throw new Error('the password needs at least 8 characters');
+            const r = await C.signUp(mail.value.trim(), pass.value, name.value);
+            if (r.needsConfirm) { this.dialog({ title: 'Almost done', body: 'We sent you an e-mail. Click the link inside, then sign in.', actions: [{ label: 'OK', cls: 'pink' }] }); return; }
+          } else await C.signIn(mail.value.trim(), pass.value);
+          this.closeDialog(); this.toast('Welcome, ' + C.me() + '!', 'ok');
+        } catch (e2) { fail(e2.message || String(e2)); } finally { submit.disabled = false; }
+      });
+      this.dialog({ title: signup ? 'Create an account' : 'Sign in', body: form, actions: [] });
+    },
     // ---------- dialogs & toasts ----------
     // notifications live inside the top bar of the current screen (a pill + a pink sweep); screens without a bar get a small pill at the top
     toast(msg, type) {
@@ -290,7 +322,7 @@
     bindGlobal() {
       $('#tb-logo').addEventListener('click', () => { if (this.current !== 'play') { A.play('menuback'); this.show('menu'); } });
       $('#tb-settings').addEventListener('click', () => this.openSettings()); $('#tb-help').addEventListener('click', () => W.UI.Help.open());
-      $('#tb-user').addEventListener('click', () => this.openSettings());
+      $('#tb-user').addEventListener('click', () => (W.Cloud.online ? this.openAccount() : this.openSettings()));
       $('#tb-prev').addEventListener('click', () => this.nextTrack(-1)); $('#tb-next').addEventListener('click', () => this.nextTrack(1));
       $('#tb-play').addEventListener('click', () => { if (!A.music) { if (this.previewSet) this.playPreview(this.previewSet); return; } if (A.music.paused) { A.music.play(); $('#tb-play').textContent = '⏸'; } else { A.music.pause(); $('#tb-play').textContent = '▶'; } });
       U.$$('[data-close]').forEach(b => b.addEventListener('click', () => $('#' + b.dataset.close).classList.add('hidden')));

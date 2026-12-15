@@ -55,7 +55,7 @@
     image(key, remove) { const P = this.PF, d = P.draft; return el('div', { class: 'cz-row' }, this.btn('Upload', 'upload', () => P.setImage(key, 'file'), { cf: key + 'up' }), this.btn('Paste a link', 'link', () => P.setImage(key, 'link'), { cf: key + 'link' }), d[key] ? this.btn(remove, 'restore', () => P.setImage(key, 'reset'), { cf: key + 'reset' }) : null); },
     section(key) {
       const P = this.PF; const box = el('div', { class: 'cz-sec s-' + key }); const add = (fn) => () => { if (P.draft.tiles.length >= 24) { W.App.toast('A grid can hold 24 tiles', 'err'); return; } fn(); };
-      if (key === 'pic') box.append(this.image('avatarUrl', C.mode === 'websim' ? 'Use my WebSim picture' : 'Remove it'), this.toggle('ring', 'Outline around my picture'));
+      if (key === 'pic') box.append(this.image('avatarUrl', 'Remove it'), this.toggle('ring', 'Outline around my picture'));
       else if (key === 'ban') box.append(this.image('bannerUrl', 'Remove it'), el('div', { class: 'cz-group' }, ...this.covers()));
       else if (key === 'col') box.append(el('div', { class: 'cz-group' }, this.label('Accent'), this.dots('accent', ACCENT, 'Accent')), el('div', { class: 'cz-group' }, this.label('Background'), this.dots('bg', BG, 'Background')));
       else if (key === 'til') box.append(this.note('Add a tile, then drag it on the page. Its own buttons move it, resize it or remove it.'), el('div', { class: 'cz-row' }, this.btn('Song rank', 'trophy', add(() => P.pickRank())), this.btn('My map', 'music', add(() => P.pickMap())), this.btn('GIF or image', 'image', add(() => P.pickGif())), this.btn('My stats', 'eye', add(() => P.addTile({ t: 'stats', size: 'wide' })))));

@@ -1,5 +1,5 @@
 // WOSU! - player profiles: picture, banner, colours, outline and a tile grid. One record per player in the
-// WebSim database ('wosu_profile_v1'); only its author can change it. Everything read back is cleaned first.
+// online database ('wosu_profile_v1'); only its author can change it. Everything read back is cleaned first.
 (function (W) {
   const U = W.U, C = W.Cloud, WS = W.WS; const el = U.el;
   const COL = 'wosu_profile_v1';
@@ -22,7 +22,7 @@
   const PR = {
     COL, GRADES, SIZES,
     defaults() { return { avatarUrl: null, bannerUrl: null, bg: '#15111d', accent: '#ff66aa', ring: true, comments: true, tiles: [{ t: 'stats', size: 'wide' }] }; },
-    // images may come from the WebSim uploader, a local test upload, an https link, or an official song cover in this site
+    // images may come from the file server, a local test upload, an https link, or an official song cover in this site
     media(u) { if (typeof u !== 'string') return null; if (C.safeUrl(u)) return u; return /^songs\/[A-Za-z0-9_-]+\/[A-Za-z0-9%._\-()!~*']+$/.test(u) ? u : null; },
     src(u) { return C.safeUrl(u) ? C.url(u) : Promise.resolve(this.media(u)); }, // turns any allowed image link into something an <img> can show
     cleanTile(d) {
@@ -49,8 +49,8 @@
       if (file.size > 8 * 1024 * 1024) throw new Error('this image is larger than 8 MB');
       return C.upload(file);
     },
-    // the picture shown for a player: their own upload, else their WebSim picture, else their first letter
-    avatarUrl(user, p) { if (p && p.avatarUrl) return p.avatarUrl; return C.mode === 'websim' && user ? 'https://images.websim.com/avatar/' + encodeURIComponent(user) : null; },
+    // the picture shown for a player: their own upload, else their first letter
+    avatarUrl(user, p) { if (p && p.avatarUrl) return p.avatarUrl; return null; },
     avatarEl(user, size = 22, opts = {}) {
       const p = opts.profile || this.get(user); const name = String(user || '?');
       let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;

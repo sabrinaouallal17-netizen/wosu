@@ -41,7 +41,7 @@
       const statsRow = el('div', { class: 'pf-totals' }, this.total('eye', tot.views, 'views'), this.total('playcount', tot.plays, 'plays'));
       const actions = el('div', { class: 'pf-actions' });
       if (own && !this.edit) actions.append(btn('Edit profile', 'pink', 'edit', () => this.startEdit()));
-      if (!own && C.mode === 'websim') actions.append(el('a', { class: 'pf-btn', href: 'https://websim.com/@' + encodeURIComponent(this.user), target: '_blank', rel: 'noopener noreferrer' }, ic('globe', 16), 'WebSim profile'));
+      
       const who = el('div', { class: 'pf-who' }, av, el('div', { class: 'pf-name' }, el('h1', {}, '@' + this.user), el('p', {}, tot.maps.length ? `${plural(tot.maps.length, 'map')} uploaded · first upload ${ago(tot.first)}` : (own ? 'You have not uploaded a map yet' : 'No maps uploaded yet'))), el('span', { class: 'grow' }), statsRow, actions);
       const grid = el('div', { class: 'pf-grid', role: 'list', 'aria-label': 'Profile tiles' }); this.gridEl = grid;
       this.commentsEl = this.edit ? null : W.Comments.section(this.user, this.keep);
