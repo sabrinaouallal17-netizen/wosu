@@ -124,6 +124,15 @@ drop policy if exists "players log their uploads" on public.upload_log;
 create policy "players see their uploads" on public.upload_log for select to authenticated using (user_id = auth.uid());
 create policy "players log their uploads" on public.upload_log for insert to authenticated with check (user_id = auth.uid() and not public.is_banned());
 
+-- what the game's public key may touch (the row-level rules above still decide row by row)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+grant select on public.records to anon, authenticated;
+grant insert, update, delete on public.records to authenticated;
+grant select, insert on public.upload_log to authenticated;
+grant usage on sequence public.upload_log_id_seq to authenticated;
+revoke update, delete, insert on public.profiles from anon, authenticated;
+
 -- live updates for the game
 do $$ begin
   alter publication supabase_realtime add table public.records;
