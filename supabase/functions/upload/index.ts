@@ -48,8 +48,11 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   if (!ENDPOINT || !BUCKET || !env('B2_KEY_ID') || !env('B2_APP_KEY')) return json({ error: 'uploads are not set up on the server yet' }, 500);
 
-  const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
-  const { data: { user } } = await sb.auth.getUser();
+  // the game's public key comes with the request (works with both old 'anon' and new 'sb_publishable_' keys)
+  const key = req.headers.get('apikey') || env('SUPABASE_ANON_KEY');
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const sb = createClient(env('SUPABASE_URL'), key, { global: { headers: { Authorization: 'Bearer ' + token } }, auth: { persistSession: false } });
+  const { data: { user } } = token ? await sb.auth.getUser(token) : { data: { user: null } };
   if (!user) return json({ error: 'sign in to upload' }, 401);
 
   let body: { action?: string; name?: string; type?: string; size?: number; url?: string };

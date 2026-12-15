@@ -6,7 +6,7 @@
 // the database from the account, never by the page. Hiding maps, closing reports and official maps are for admins.
 (function (W) {
   const U = W.U;
-  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';
+  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
   const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.append(s); });
   // ---------- tiny IndexedDB file store (offline mode) ----------
   let dbp = null;
