@@ -67,11 +67,16 @@
       this.sprites.sort((a, b) => a.start - b.start);
       this.layers = [[], [], [], [], []]; this.sprites.forEach((s, i) => { s.order = i; });
     }
-    reset() { this.active = []; this.nextIdx = 0; this.lastTime = -Infinity; }
+    reset() { this.active = []; this.nextIdx = 0; this.lastTime = -Infinity; this.preload(); }
+    // load and decode every image before play: decoding a big picture the first time it shows up froze the game
+    preload() {
+      if (this._preloaded) return; this._preloaded = true;
+      for (const s of this.sprites) { if (s.anim) { for (let f = 0; f < s.anim.frameCount; f++) this.getImage(s.path, f); } else this.getImage(s.path); }
+    }
     getImage(path, frame) {
       let p = path; if (frame !== undefined) { const dot = p.lastIndexOf('.'); p = dot > 0 ? p.slice(0, dot) + frame + p.slice(dot) : p + frame; }
       let img = this.images[p]; if (img) return img;
-      img = new Image(); img._ok = false; img.onload = () => { img._ok = true; }; img.onerror = () => { img._fail = true; };
+      img = new Image(); img._ok = false; img.decoding = 'async'; img.onload = () => { if (img.decode) img.decode().then(() => { img._ok = true; }, () => { img._ok = true; }); else img._ok = true; }; img.onerror = () => { img._fail = true; };
       const url = this.resolver(p); if (url) img.src = url; else img._fail = true; this.images[p] = img; return img;
     }
     valueAt(cmds, t, dflt) {
@@ -90,11 +95,13 @@
     render(time, state = 'pass') {
       const canvas = this.canvas; if (!canvas) return; const ctx = canvas.getContext('2d'); const w = canvas.width, h = canvas.height; if (!w || !h) return;
       if (time < this.lastTime - 10) this.reset(); this.lastTime = time;
-      while (this.nextIdx < this.sprites.length && this.sprites[this.nextIdx].start <= time) { this.active.push(this.sprites[this.nextIdx]); this.nextIdx++; }
-      this.active = this.active.filter(s => s.end >= time);
+      let changed = false;
+      while (this.nextIdx < this.sprites.length && this.sprites[this.nextIdx].start <= time) { this.active.push(this.sprites[this.nextIdx]); this.nextIdx++; changed = true; }
+      let n = 0; for (const s of this.active) if (s.end >= time) this.active[n++] = s; if (n !== this.active.length) { this.active.length = n; changed = true; }
+      if (changed) this.active.sort((a, b) => a.layer - b.layer || a.order - b.order); // sorted only when the set changes
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
       const scale = h / 480; const offX = (w - 640 * scale) / 2;
-      const list = this.active.slice().sort((a, b) => a.layer - b.layer || a.order - b.order);
+      const list = this.active;
       for (const s of list) {
         if ((s.layer === 1 && state !== 'fail') || (s.layer === 2 && state !== 'pass')) continue;
         const alpha = this.valueAt(s.byType.F, time, [1])[0]; if (alpha <= 0.001) continue;
@@ -112,11 +119,17 @@
       }
     }
     tinted(img, col, key) {
-      const k = key + '|' + col.map(v => Math.round(v / 8)).join(',');
+      // A colour that fades used to make a new full-size copy of the picture almost every frame (up to 300 of them):
+      // huge memory churn and long garbage-collection pauses. Colours are now rounded to 16 steps, and the cache is
+      // capped by total pixels instead of by count.
+      const q = (v) => Math.min(255, Math.round(v / 16) * 16);
+      const r = q(col[0]), g = q(col[1]), b = q(col[2]); const k = key + '|' + r + ',' + g + ',' + b;
       let c = this.tintCache.get(k); if (c) return c;
       c = document.createElement('canvas'); c.width = Math.max(1, img.width); c.height = Math.max(1, img.height); const cx = c.getContext('2d');
-      cx.drawImage(img, 0, 0); cx.globalCompositeOperation = 'multiply'; cx.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`; cx.fillRect(0, 0, c.width, c.height); cx.globalCompositeOperation = 'destination-in'; cx.drawImage(img, 0, 0);
-      this.tintCache.set(k, c); this.tintKeys.push(k); if (this.tintKeys.length > 300) { this.tintCache.delete(this.tintKeys.shift()); }
+      cx.drawImage(img, 0, 0); cx.globalCompositeOperation = 'multiply'; cx.fillStyle = `rgb(${r},${g},${b})`; cx.fillRect(0, 0, c.width, c.height); cx.globalCompositeOperation = 'destination-in'; cx.drawImage(img, 0, 0);
+      const px = c.width * c.height; this.tintPixels = (this.tintPixels || 0) + px;
+      this.tintCache.set(k, c); this.tintKeys.push(k);
+      while (this.tintPixels > 24e6 && this.tintKeys.length > 1) { const old = this.tintKeys.shift(); const oc = this.tintCache.get(old); if (oc) { this.tintPixels -= oc.width * oc.height; oc.width = oc.height = 0; } this.tintCache.delete(old); }
       return c;
     }
   }

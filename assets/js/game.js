@@ -2,6 +2,7 @@
 (function (W) {
   const U = W.U, B = W.Beatmap, A = W.Audio, G = U.geom;
   const PLAYFIELD_W = 512, PLAYFIELD_H = 384;
+  const DONE = new Set(['hit', 'miss', 'done']); // checked for every object on every frame: no new array each time
 
   class Game {
     constructor(app, canvas) {
@@ -40,18 +41,18 @@
       this.skipTarget = first ? first.time - Math.max(P.preempt + 1000, this.countStep * 4 + 200) : 0;
       this.canSkip = first && (this.skipTarget - startTime > 2000);
       // video
-      this.video = this.app.bgVideo; this.videoActive = false;
+      this.video = this.app.bgVideo; this.videoActive = false; this.videoShown = undefined; this.videoSeekAt = 0;
       if (info.videoUrl && this.settings.showVideo) { this.video.src = info.videoUrl; this.video.playbackRate = this.rate; this.video.muted = true; this.video.load(); this.videoActive = true; this.videoOffset = info.videoOffset || 0; }
       this.app.setBackground(info.bgUrl, this.settings.bgDim, true);
       this.storyboard = (info.storyboard && this.settings.showStoryboard) ? info.storyboard : null; if (this.storyboard) this.storyboard.reset();
       this.bindInput(); this.resize(); this.running = true;
       if (document.fonts && document.fonts.load) document.fonts.load('600 40px "Exo 2"').then(() => this.clearSprites(), () => { }); // numbers drawn before the font arrived
-      this.lastFrame = performance.now();
+      this.lastFrame = performance.now(); const loop = this.loopId = (this.loopId || 0) + 1;
       this.clock.start(startTime); this.state = 'playing';
       if (!this.auto) { const r = this.canvas.getBoundingClientRect(); this.aim(W.Screen.x - r.left, W.Screen.y - r.top); W.Screen.grab(this.canvas); W.Screen.enter(); } // in this order: asking for full screen uses up the click
-      requestAnimationFrame(this.frame.bind(this));
+      requestAnimationFrame(() => this.frame(loop));
     }
-    stop() { this.running = false; this.unbindInput(); if (this.clock) this.clock.pause(); A.stopMusic(); if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); } this.app.hideVideo(); }
+    stop() { this.running = false; this.loopId = (this.loopId || 0) + 1; this.unbindInput(); if (this.clock) this.clock.pause(); A.stopMusic(); if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); } this.app.hideVideo(); }
     bindInput() { window.addEventListener('keydown', this.bound.down); window.addEventListener('keyup', this.bound.up); window.addEventListener('mousemove', this.bound.move); this.canvas.addEventListener('mousedown', this.bound.mdown); window.addEventListener('mouseup', this.bound.up2 = this.bound.mup); this.canvas.addEventListener('contextmenu', this.bound.ctx); window.addEventListener('blur', this.bound.blur); window.addEventListener('resize', this.bound.resize = () => this.resize()); }
     unbindInput() { window.removeEventListener('keydown', this.bound.down); window.removeEventListener('keyup', this.bound.up); window.removeEventListener('mousemove', this.bound.move); this.canvas.removeEventListener('mousedown', this.bound.mdown); window.removeEventListener('mouseup', this.bound.mup); this.canvas.removeEventListener('contextmenu', this.bound.ctx); window.removeEventListener('blur', this.bound.blur); window.removeEventListener('resize', this.bound.resize); }
     resize() {
@@ -249,7 +250,7 @@
           }
         }
       }
-      while (this.nextIdx < this.objs.length && ['hit', 'miss', 'done'].includes(this.objs[this.nextIdx]._rt.state)) this.nextIdx++;
+      while (this.nextIdx < this.objs.length && DONE.has(this.objs[this.nextIdx]._rt.state)) this.nextIdx++;
       // finish
       if (last && now > B.endTime(last) + 1200 && this.state === 'playing') { this.finish(); }
       if (this.music && this.music.ended && this.state === 'playing' && this.nextIdx >= this.objs.length) this.finish();
@@ -271,25 +272,33 @@
         if (rt.state === 'idle') { target = { x: o.sx, y: o.sy }; if (o.objType !== 'spinner' && now >= o.time) { this.cursor.x = o.sx; this.cursor.y = o.sy; this.heldKeys.add('K1'); this.keyDown.K1 = true; this.keyCounts.K1++; this.handlePress(now); } break; }
       }
       if (target) { const prev = this.autoPrev || target; const k = hold ? 1 : Math.min(1, 0.35); this.cursor.x += (target.x - this.cursor.x) * (hold ? 1 : k); this.cursor.y += (target.y - this.cursor.y) * (hold ? 1 : k); this.autoPrev = target; }
-      if (!hold && this.heldKeys.has('K1')) { const nextIdleCircle = this.objs.slice(this.nextIdx).find(o => o._rt.state === 'idle'); if (!nextIdleCircle || now < nextIdleCircle.time - 30) { this.heldKeys.delete('K1'); this.keyDown.K1 = false; } }
+      if (!hold && this.heldKeys.has('K1')) { let nextIdleCircle = null; for (let i = this.nextIdx; i < this.objs.length; i++) if (this.objs[i]._rt.state === 'idle') { nextIdleCircle = this.objs[i]; break; } /* no copy of the whole map every frame */ if (!nextIdleCircle || now < nextIdleCircle.time - 30) { this.heldKeys.delete('K1'); this.keyDown.K1 = false; } }
       const s = this.toScreen(this.cursor.x, this.cursor.y); this.cursor.sx = s.x; this.cursor.sy = s.y;
     }
     // ---------- frame ----------
-    frame() {
-      if (!this.running) return;
+    frame(loop) {
+      if (!this.running || loop !== this.loopId) return; // a retry started a new loop: this one ends (two loops = double work every frame)
       const pnow = performance.now(); let dt = pnow - this.lastFrame; this.lastFrame = pnow; if (dt > 100) dt = 100;
       if (this.state === 'playing') { this.now = this.clock.now() + (this.settings.offset || 0); this.update(this.now, dt); }
       else if (this.state === 'failed') { /* frozen time */ }
       this.syncVideo();
       if (this.storyboard) this.storyboard.render(this.now, this.state === 'failed' ? 'fail' : 'pass');
       this.render(this.now, pnow);
-      requestAnimationFrame(this.frame.bind(this));
+      requestAnimationFrame(() => this.frame(loop));
     }
     syncVideo() {
       if (!this.videoActive) return; const v = this.video; const t = this.now - this.videoOffset;
-      if (t < 0) { if (!v.paused) v.pause(); this.app.showVideo(false); return; }
-      this.app.showVideo(true);
-      if (this.state === 'playing') { if (v.paused && v.readyState >= 2) { v.currentTime = t / 1000; v.play().catch(() => { }); } else if (Math.abs(v.currentTime * 1000 - t) > 120 && v.readyState >= 2) v.currentTime = t / 1000; }
+      const show = t >= 0; if (show !== this.videoShown) { this.videoShown = show; this.app.showVideo(show); }
+      if (!show) { if (!v.paused) v.pause(); return; }
+      // Seeking a video is slow (it decodes again from the previous key frame) and froze the game when it happened
+      // every few frames. Now it only seeks for big gaps; small drift is fixed by playing a little faster or slower.
+      if (this.state === 'playing') {
+        if (v.seeking || v.readyState < 2) return;
+        if (v.paused) { v.currentTime = t / 1000; v.play().catch(() => { }); return; }
+        const drift = v.currentTime * 1000 - t; const pn = performance.now();
+        if (Math.abs(drift) > 400 && pn - (this.videoSeekAt || 0) > 1500) { this.videoSeekAt = pn; v.currentTime = t / 1000; v.playbackRate = this.rate; }
+        else { const want = Math.abs(drift) > 40 ? this.rate * (1 - U.clamp(drift / 2000, -0.1, 0.1)) : this.rate; if (Math.abs(v.playbackRate - want) > 0.005) v.playbackRate = want; }
+      }
       else if (!v.paused) v.pause();
     }
     // ---------- rendering ----------
@@ -302,7 +311,7 @@
       // flashlight mask later
       // visible objects (draw later objects first)
       const visible = [];
-      for (let i = Math.max(0, this.nextIdx - 12); i < this.objs.length; i++) { const o = this.objs[i]; if (o.time - now > P.preempt + 50) break; const rt = o._rt; const endT = o.objType === 'circle' ? o.time : o.endTime; if (['hit', 'miss', 'done'].includes(rt.state) && now - rt.hitTime > 400) continue; if (now > endT + 800) continue; visible.push(o); }
+      for (let i = Math.max(0, this.nextIdx - 12); i < this.objs.length; i++) { const o = this.objs[i]; if (o.time - now > P.preempt + 50) break; const rt = o._rt; const endT = o.objType === 'circle' ? o.time : o.endTime; if (DONE.has(rt.state) && now - rt.hitTime > 400) continue; if (now > endT + 800) continue; visible.push(o); }
       const fk = this.state === 'failed' ? U.clamp((pnow - this.failTime) / 1500, 0, 1) : 0; const fe = fk * fk; // ease-in: slow at first, then faster
       const hsh = (n) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
       for (let i = visible.length - 1; i >= 0; i--) {

@@ -107,7 +107,9 @@
       const p = performance.now(); const dt = p - this.lastPerf; this.lastPerf = p; this.virtual += dt * this.rate;
       if (this.virtual >= 0 && this.el) {
         if (this.el.paused && !this.el.ended && this.el.readyState >= 2) { this.el.currentTime = this.virtual / 1000; this.el.play().catch(() => { }); }
-        else if (!this.el.paused) { const real = this.el.currentTime * 1000; const diff = real - this.virtual; if (Math.abs(diff) > 40) this.virtual = real; else this.virtual += diff * 0.08; }
+        // Browsers update currentTime in coarse steps, so it often reads 40+ ms off for a frame. Jumping to it made
+        // every note visibly stutter. Small gaps are now eased out; only a real gap (seek, audio hiccup) snaps.
+        else if (!this.el.paused) { const real = this.el.currentTime * 1000; const diff = real - this.virtual; if (Math.abs(diff) > 150) this.virtual = real; else this.virtual += W.U.clamp(diff * 0.05, -2, 2); }
       }
       return this.virtual;
     }

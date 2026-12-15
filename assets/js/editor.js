@@ -19,7 +19,7 @@
       this.bgUrl = set.bgUrl; this.bgImg = null; if (this.bgUrl) { const img = new Image(); img.src = this.bgUrl; img.onload = () => { this.bgImg = img; }; }
       this.peaks = null; this.loadWaveform(set.audioUrl); A.loadBeatmapSamples(set);
       this.recompute(); this.build(); this.setMode('compose'); this.isActive = true; W.App.show('editor'); this.loadVideo();
-      this.bindGlobal(); this.resize(); this.lastFrame = performance.now(); requestAnimationFrame(this.frame.bind(this));
+      this.bindGlobal(); this.resize(); this.lastFrame = performance.now(); const loop = this.loopId = (this.loopId || 0) + 1; requestAnimationFrame(() => this.frame(loop));
       W.App.toast(`Editor: ${this.bm.metadata.Title} [${this.bm.metadata.Version}]`);
     },
     openNew() {
@@ -49,7 +49,7 @@
     teardown() { this.isActive = false; this.dirty = false; this.pause(); this.unbindGlobal(); this.unloadVideo(); if (this.audio) { this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); } this.clearPendingAudio(); this.pendingFiles = null; $('#screen-editor').innerHTML = ''; },
     clearPendingAudio() { if (this.pendingAudio) URL.revokeObjectURL(this.pendingAudio.url); this.pendingAudio = null; },
     resume() { // back from test play
-      if (!this.bm) return; this.isActive = true; this.playing = false; this.clock.running = false; W.App.show('editor'); this.bindGlobal(); this.resize(); this.lastFrame = performance.now(); requestAnimationFrame(this.frame.bind(this));
+      if (!this.bm) return; this.isActive = true; this.playing = false; this.clock.running = false; W.App.show('editor'); this.bindGlobal(); this.resize(); this.lastFrame = performance.now(); const loop = this.loopId = (this.loopId || 0) + 1; requestAnimationFrame(() => this.frame(loop));
     },
     // ---------- audio ----------
     async loadWaveform(url) {
@@ -297,15 +297,15 @@
     unbindGlobal() { window.removeEventListener('keydown', this._key); window.removeEventListener('resize', this._resize); document.removeEventListener('click', this._docclick); },
     jumpBookmark(dir) { const bk = this.bm.editor.Bookmarks; if (!bk.length) return; const t = this.now; const next = dir > 0 ? bk.find(b => b > t + 1) : bk.slice().reverse().find(b => b < t - 1); if (next !== undefined) { this.pause(); this.seek(next); } },
     // ---------- frame ----------
-    frame() {
-      if (!this.isActive || W.App.current !== 'editor') return;
+    frame(loop) {
+      if (!this.isActive || W.App.current !== 'editor' || loop !== this.loopId) return; // only one loop at a time
       const pnow = performance.now(); const dt = pnow - this.lastFrame; this.lastFrame = pnow;
       if (this.playing) { const prev = this.now; const t = this.clock.now(); if (this.audio.ended || (this.duration && t >= this.duration)) { this.pause(); } this.playHitsounds(prev, t); if (this.metronome) this.playMetronome(prev, t); }
       this.timeEl.textContent = U.fmtTime(this.now, true);
       const tp = this.tp(this.now); this.bpmEl.textContent = (Math.round(tp.bpm * 100) / 100) + ''; this.svEl.textContent = (Math.round(tp.svMult * 100) / 100) + 'x'; this.kiaiEl.textContent = tp.kiai ? '✦ kiai' : '';
       if (this.mode === 'compose') this.renderCanvas(); this.renderObjTimeline(); this.renderOverview();
       if (this.mode === 'timing' && this.timingTick) this.timingTick();
-      requestAnimationFrame(this.frame.bind(this));
+      requestAnimationFrame(() => this.frame(loop));
     },
     playHitsounds(t0, t1) { for (const o of this.bm.hitObjects) { if (o.time > t1) break; if (o.time >= t0 && o.time < t1) A.playHitsound(o, o.timing || this.tp(o.time), o.objType === 'slider' ? 0 : -1, undefined, o.x); if (o.objType === 'slider' && o.nested) for (const n of o.nested) { if (n.time >= t0 && n.time < t1 && n.type !== 'head') { if (n.type === 'tick') A.playTick(o.timing, n.x); else A.playHitsound(o, o.timing, n.type === 'end' ? o.repeats : n.span, undefined, n.x); } } } },
     playMetronome(t0, t1) { const tp = this.tp(t1); const base = tp.uninherited.time; const b0 = Math.ceil((t0 - base) / tp.beatLength), b1 = Math.floor((t1 - base) / tp.beatLength); for (let b = b0; b <= b1; b++) { A.play(((b % tp.meter) + tp.meter) % tp.meter === 0 ? 'metronome-high' : 'metronome', 0.8); } },
