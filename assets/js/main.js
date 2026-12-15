@@ -262,37 +262,7 @@
       let lvl = 1; while (lvl < 200 && req(lvl + 1) <= prof.totalScore) lvl++;
       $('#tb-username').textContent = this.settings.username; $('#tb-userstats').textContent = `Lv${lvl} · ${pp}pp · ${prof.plays} play${prof.plays === 1 ? '' : 's'}`; if (W.UI.Menu.updateUser) W.UI.Menu.updateUser();
     },
-    // ---------- account (online only) ----------
-    openAccount(tab) {
-      const C = W.Cloud;
-      if (C.signedIn) {
-        const body = el('div', { class: 'acc-box' }, el('p', {}, 'Signed in as ', el('b', {}, C.user.username), C.isOwner ? ' (admin)' : ''), el('p', { class: 'pf-muted' }, C.user.email || ''));
-        return this.dialog({ title: 'Your account', body, actions: [{ label: 'Close', cls: 'ghost' }, { label: 'Settings', cls: 'ghost', onClick: () => this.openSettings() }, { label: 'Sign out', cls: 'pink', onClick: () => { C.signOut().then(() => this.toast('Signed out', 'ok'), e => this.toast(e.message, 'err')); } }] });
-      }
-      const mode = tab || 'in'; const signup = mode === 'up';
-      const field = (label, attrs) => { const i = el('input', Object.assign({ class: 'pf-input' }, attrs)); return [el('label', { class: 'pf-field' }, el('span', {}, label), i), i]; };
-      const [fName, name] = field('Player name', { type: 'text', maxlength: 20, autocomplete: 'username', placeholder: '3 to 20 letters, numbers, _ or -' });
-      const [fMail, mail] = field('E-mail', { type: 'email', autocomplete: 'email' });
-      const [fPass, pass] = field('Password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password', placeholder: signup ? 'at least 8 characters' : '' });
-      const err = el('p', { class: 'pf-err hidden', role: 'alert' }); const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); };
-      const submit = el('button', { class: 'btn pink', type: 'submit' }, signup ? 'Create my account' : 'Sign in');
-      const swap = el('button', { class: 'btn ghost', type: 'button' }, signup ? 'I already have an account' : 'Create an account'); swap.addEventListener('click', () => this.openAccount(signup ? 'in' : 'up'));
-      const forgot = el('button', { class: 'btn ghost', type: 'button' }, 'Forgot password');
-      forgot.addEventListener('click', async () => { if (!mail.value.trim()) return fail('type your e-mail first'); try { await C.resetPassword(mail.value.trim()); this.toast('Check your inbox to choose a new password', 'ok'); } catch (e) { fail(e.message); } });
-      const form = el('form', { class: 'acc-form' }, ...(signup ? [fName] : []), fMail, fPass, err, el('div', { class: 'dialog-actions' }, swap, ...(signup ? [] : [forgot]), submit));
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault(); err.classList.add('hidden'); submit.disabled = true;
-        try {
-          if (signup) {
-            if (pass.value.length < 8) throw new Error('the password needs at least 8 characters');
-            const r = await C.signUp(mail.value.trim(), pass.value, name.value);
-            if (r.needsConfirm) { this.dialog({ title: 'Almost done', body: 'We sent you an e-mail. Click the link inside, then sign in.', actions: [{ label: 'OK', cls: 'pink' }] }); return; }
-          } else await C.signIn(mail.value.trim(), pass.value);
-          this.closeDialog(); this.toast('Welcome, ' + C.me() + '!', 'ok');
-        } catch (e2) { fail(e2.message || String(e2)); } finally { submit.disabled = false; }
-      });
-      this.dialog({ title: signup ? 'Create an account' : 'Sign in', body: form, actions: [] });
-    },
+    openAccount(view) { W.Account.open(view); },
     // ---------- dialogs & toasts ----------
     // notifications live inside the top bar of the current screen (a pill + a pink sweep); screens without a bar get a small pill at the top
     toast(msg, type) {
@@ -310,7 +280,7 @@
       this._noteT = setTimeout(() => { pill.classList.add('out'); this._noteT2 = setTimeout(() => { pill.remove(); U.$$('.note-sweep').forEach(n => n.remove()); U.$$('.noting').forEach(n => n.classList.remove('noting')); float.classList.remove('on'); }, 300); }, kind === 'err' ? 5000 : 3200);
     },
     dialog({ title, body, actions = [] }) {
-      const box = $('#dialog-box'); box.innerHTML = ''; box.append(el('h2', {}, title)); if (typeof body === 'string') box.append(el('p', { html: body })); else if (body) box.append(body);
+      const box = $('#dialog-box'); box.innerHTML = ''; box.append(el('h2', {}, title)); if (typeof body === 'string') box.append(el('p', {}, body)) /* plain text: titles come from other players' maps */; else if (body) box.append(body);
       const acts = el('div', { class: 'dialog-actions' }); for (const a of actions) { const b = el('button', { class: 'btn ' + (a.cls || '') }, a.label); b.addEventListener('click', () => { const r = a.onClick ? a.onClick() : undefined; if (r !== false) this.closeDialog(); }); acts.append(b); } box.append(acts);
       $('#dialog').classList.remove('hidden'); const first = box.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
     },
@@ -323,6 +293,7 @@
       $('#tb-logo').addEventListener('click', () => { if (this.current !== 'play') { A.play('menuback'); this.show('menu'); } });
       $('#tb-settings').addEventListener('click', () => this.openSettings()); $('#tb-help').addEventListener('click', () => W.UI.Help.open());
       $('#tb-user').addEventListener('click', () => (W.Cloud.online ? this.openAccount() : this.openSettings()));
+      W.Cloud.onRecovery(() => this.openAccount('reset')); // came back from a password-reset e-mail
       $('#tb-prev').addEventListener('click', () => this.nextTrack(-1)); $('#tb-next').addEventListener('click', () => this.nextTrack(1));
       $('#tb-play').addEventListener('click', () => { if (!A.music) { if (this.previewSet) this.playPreview(this.previewSet); return; } if (A.music.paused) { A.music.play(); $('#tb-play').textContent = '⏸'; } else { A.music.pause(); $('#tb-play').textContent = '▶'; } });
       U.$$('[data-close]').forEach(b => b.addEventListener('click', () => $('#' + b.dataset.close).classList.add('hidden')));
@@ -336,6 +307,7 @@
       const cur = $('#cursor'); window.addEventListener('mousemove', (e) => { cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; this.menuTrail.push({ x: e.clientX, y: e.clientY, t: performance.now() }); }); window.addEventListener('mousedown', () => cur.classList.add('down')); window.addEventListener('mouseup', () => cur.classList.remove('down'));
       let lastHover = null; document.addEventListener('mouseover', (e) => { const t = e.target.closest && e.target.closest('button, .tb-btn, .set-head, .cookie, .ss-bbtn, .modbtn'); if (t && t !== lastHover && this.current !== 'play' && this.current !== 'editor') A.play('hover', 0.8); lastHover = t; });
       window.addEventListener('keydown', (e) => {
+        if (W.Account && W.Account.isOpen) return; // the account screen keeps every key to itself
         if (document.getElementById('overlay-help')) return;
         if (!$('#dialog').classList.contains('hidden')) { if (e.key === 'Escape') this.closeDialog(); return; }
         if (!$('#overlay-settings').classList.contains('hidden')) { if (e.key === 'Escape') this.closeSettings(); return; }

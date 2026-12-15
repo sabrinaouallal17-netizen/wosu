@@ -28,11 +28,16 @@
     },
     // ---------- online (Supabase) ----------
     async initServer(cfg) {
+      // a password-reset link brings the player back here with "type=recovery" in the address
+      this.recovery = /[#&?]type=recovery/.test(location.hash + location.search);
       if (!window.supabase) await loadScript(SUPABASE_JS);
-      const sb = this.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      const sb = this.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sb.auth.onAuthStateChange((ev, session) => {
+        if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; this._recoverySubs.forEach(f => f()); }
+        if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT' || ev === 'USER_UPDATED') setTimeout(() => this.setSession(session), 0);
+      });
       await this.loadAll(); this.mode = 'server';
       const { data } = await sb.auth.getSession(); await this.setSession(data && data.session);
-      sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT' || ev === 'USER_UPDATED') setTimeout(() => this.setSession(session), 0); });
       sb.channel('wosu-records').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, (p) => this.onChange(p)).subscribe();
     },
     async loadAll() {
@@ -52,25 +57,51 @@
     emit(name) { const subs = this._subs[name] || []; const l = this.col(name).list(); subs.slice().forEach(f => { try { f(l); } catch (e) { console.warn(e); } }); },
     async setSession(session) {
       const u = session && session.user; let prof = null;
-      if (u) { const { data } = await this.sb.from('profiles').select('username, is_admin').eq('id', u.id).maybeSingle(); prof = data; }
-      this.user = u ? { id: u.id, email: u.email, username: (prof && prof.username) || (u.user_metadata && u.user_metadata.username) || 'player' } : null;
+      if (u) { const { data } = await this.sb.from('profiles').select('username, is_admin, banned').eq('id', u.id).maybeSingle(); prof = data; }
+      this.user = u ? { id: u.id, email: u.email, username: (prof && prof.username) || (u.user_metadata && u.user_metadata.username) || 'player', banned: !!(prof && prof.banned) } : null;
       this.isOwner = !!(prof && prof.is_admin);
       if (W.App && W.App.settings) { W.App.settings.username = this.user ? this.user.username : 'Guest'; W.Storage && W.Storage.saveSettings && W.Storage.saveSettings(); }
       this._authSubs.slice().forEach(f => { try { f(this.user); } catch (e) { console.warn(e); } });
       if (W.App && W.App.updateUser) W.App.updateUser();
     },
     onAuth(cb) { this._authSubs.push(cb); },
-    needAccount() { if (!this.signedIn) throw new Error('sign in to do this'); },
-    async signUp(email, password, username) {
-      username = String(username || '').trim();
+    _recoverySubs: [],
+    onRecovery(cb) { this._recoverySubs.push(cb); if (this.recovery) setTimeout(cb, 0); },
+    needAccount() { if (!this.signedIn) throw new Error('sign in to do this'); if (this.user && this.user.banned) throw new Error('your account is suspended'); },
+    // ---------- sign-in protection in this browser ----------
+    // After 3 failed sign-ins the form waits 30 s, then 60 s, 120 s... (kept across reloads). The server has its own
+    // limits too; this one simply stops a script in a page from trying passwords as fast as it can.
+    lockState() { try { return JSON.parse(localStorage.getItem('wosu.authlock') || '{"fails":0,"until":0}'); } catch (e) { return { fails: 0, until: 0 }; } },
+    lockLeft() { return Math.max(0, Math.ceil((this.lockState().until - Date.now()) / 1000)); },
+    noteFail() { const s = this.lockState(); s.fails++; if (s.fails >= 3) s.until = Date.now() + 30000 * Math.pow(2, Math.min(6, s.fails - 3)); localStorage.setItem('wosu.authlock', JSON.stringify(s)); },
+    clearFails() { localStorage.removeItem('wosu.authlock'); },
+    checkLock() { const left = this.lockLeft(); if (left) throw new Error('too many tries: wait ' + left + ' s'); },
+    authError(error) {
+      const m = String((error && error.message) || error || '');
+      if (/captcha/i.test(m)) return 'the anti-robot check failed: try again';
+      if (/rate limit|too many/i.test(m)) return 'too many tries: wait a few minutes';
+      if (/weak|pwned|leaked|compromised/i.test(m)) return 'this password is too easy to guess or appeared in a leak: choose another one';
+      if (/same.*password|different from the old/i.test(m)) return 'choose a password different from the old one';
+      if (/network|fetch/i.test(m)) return 'no connection to the server';
+      return m || 'something went wrong';
+    },
+    async signUp(email, password, username, captchaToken) {
+      this.checkLock(); username = String(username || '').trim();
       if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) throw new Error('your name: 3 to 20 letters, numbers, _ or -');
-      const { data: taken, error: e1 } = await this.sb.rpc('username_taken', { name: username }); if (e1) throw e1; if (taken) throw new Error('this name is already taken');
-      const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
+      const { data: taken, error: e1 } = await this.sb.rpc('username_taken', { name: username }); if (e1) throw new Error(this.authError(e1)); if (taken) throw new Error('this name is not available');
+      const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: location.origin + location.pathname, captchaToken } }); if (error) throw new Error(this.authError(error));
       return { needsConfirm: !data.session };
     },
-    async signIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(/invalid/i.test(error.message) ? 'wrong e-mail or password' : /confirm/i.test(error.message) ? 'confirm your e-mail first (check your inbox)' : error.message); },
-    async signOut() { await this.sb.auth.signOut(); },
-    async resetPassword(email) { const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error; },
+    async signIn(email, password, captchaToken) {
+      this.checkLock();
+      const { error } = await this.sb.auth.signInWithPassword({ email, password, options: { captchaToken } });
+      if (error) { if (/invalid/i.test(error.message)) { this.noteFail(); const left = this.lockLeft(); throw new Error('wrong e-mail or password' + (left ? ' (wait ' + left + ' s before trying again)' : '')); } throw new Error(/confirm/i.test(error.message) ? 'confirm your e-mail first (check your inbox)' : this.authError(error)); }
+      this.clearFails();
+    },
+    async signOut(everywhere) { await this.sb.auth.signOut({ scope: everywhere ? 'global' : 'local' }); },
+    // the answer is the same whether the e-mail has an account or not, so nobody can test which e-mails are registered
+    async resetPassword(email, captchaToken) { this.checkLock(); const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken }); if (error && /rate limit|captcha|network|fetch/i.test(error.message)) throw new Error(this.authError(error)); },
+    async updatePassword(password) { const { error } = await this.sb.auth.updateUser({ password }); if (error) throw new Error(this.authError(error)); this.recovery = false; },
     async fn(body) { const { data, error } = await this.sb.functions.invoke('upload', { body }); if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { } throw new Error(msg); } if (data && data.error) throw new Error(data.error); return data; },
     // ---------- shared API (same calls online and offline) ----------
     me() { return this.online ? (this.user ? this.user.username : 'Guest') : ((W.App && W.App.settings.username) || 'Guest'); },

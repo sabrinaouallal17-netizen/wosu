@@ -52,7 +52,23 @@ Compte environ 20 minutes. **Ne donne jamais** la clé `service_role` de Supabas
    | `B2_ENDPOINT` | l'endpoint, ex. `s3.eu-central-003.backblazeb2.com` |
    | `MAX_UPLOAD_MB` | `300` (taille max d'un fichier) |
 
-## 4. Devenir admin
+## 4. Réglages de sécurité dans Supabase (5 min, recommandé)
+
+Menu **Authentication** :
+
+- **Sign In / Providers > Email** : laisse **Confirm email** activé ; **Minimum password length** : `8` (le jeu impose déjà ses propres règles : 10 caractères, ou 8 en mélangeant les types) ; active **Secure password change** et **Prevent use of leaked passwords** s'ils sont proposés.
+- **Rate Limits** : garde les valeurs par défaut (elles bloquent déjà les essais en rafale).
+- **Emails > Templates** (optionnel) : traduis les e-mails de confirmation et de mot de passe oublié.
+
+### Anti-robots (optionnel, gratuit) : Cloudflare Turnstile
+
+Empêche les robots de créer des milliers de comptes ou d'essayer des mots de passe.
+
+1. Sur https://dash.cloudflare.com > **Turnstile** > **Add widget** : nom `wosu`, domaine `sabrinaouallal17-netizen.github.io` (et `localhost`), mode *Managed*.
+2. Copie la **Site Key** dans `captchaSiteKey` de [`assets/js/config.js`](assets/js/config.js).
+3. Copie la **Secret Key** dans Supabase : **Authentication > Attack Protection > Enable Captcha protection**, fournisseur *Turnstile*.
+
+## 5. Devenir admin
 
 1. Pousse `config.js` sur GitHub (`git add -A; git commit -m "config en ligne"; git push`) et attends 1 minute.
 2. Ouvre le jeu, clique sur ton nom en haut à droite > **Create an account**, avec le pseudo que tu veux (ex. `Miiso`). Confirme l'e-mail reçu.
@@ -67,7 +83,13 @@ Compte environ 20 minutes. **Ne donne jamais** la clé `service_role` de Supabas
 - L'auteur et son pseudo sont écrits par la base, à partir du compte : impossible de se faire passer pour quelqu'un d'autre.
 - Chacun ne peut modifier ou supprimer **que ses propres** maps, commentaires et fichiers.
 - Masquer une map, fermer un signalement et publier une map officielle : **admins seulement**.
-- Les fichiers passent par la fonction `upload`, qui refuse les gens non connectés, les types de fichiers inconnus et les fichiers trop gros.
+- Les fichiers passent par la fonction `upload`, qui refuse les gens non connectés, les types de fichiers inconnus, les extensions qui ne correspondent pas, les fichiers trop gros, et les appels venant d'un autre site. Chaque joueur est limité à 30 fichiers par heure et 2 Go par jour.
+- Anti-spam : 20 actions par minute et 300 par jour maximum par joueur (publier, commenter, signaler...).
+- Pseudos réservés : impossible de s'appeler `admin`, `moderator`, `official`, `wosu`... (pas de faux membres du staff).
+- **Bannir un joueur** : Table Editor > `profiles` > coche **banned**. Il peut encore jouer, mais plus rien publier, commenter ni uploader.
+- Connexion : après 3 mauvais mots de passe, attente de 30 s, puis 60 s, 120 s... Les mots de passe trop faibles ou présents dans des fuites connues sont refusés (vérification anonyme : le mot de passe ne quitte jamais le navigateur).
+- « Mot de passe oublié » répond toujours la même chose, que l'e-mail ait un compte ou non : impossible de deviner qui est inscrit.
+- La page a une politique de sécurité (CSP) : elle ne charge du code que depuis elle-même et les services prévus, ce qui bloque la plupart des attaques par injection de code.
 
 ### Limites gratuites (fin 2026, à vérifier sur leurs sites)
 

@@ -5,5 +5,6 @@
 window.WOSU.CONFIG = {
   supabaseUrl: '',      // e.g. 'https://abcdefghijkl.supabase.co'
   supabaseAnonKey: '',  // the "anon" / "publishable" key
-  maxUploadMB: 300      // keep the same as MAX_UPLOAD_MB on the server
+  maxUploadMB: 300,     // keep the same as MAX_UPLOAD_MB on the server
+  captchaSiteKey: ''    // optional: Cloudflare Turnstile "site key" (anti-robot check on sign-up, sign-in, reset)
 };
