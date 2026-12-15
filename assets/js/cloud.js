@@ -79,6 +79,8 @@
     authError(error) {
       const m = String((error && error.message) || error || '');
       if (/captcha/i.test(m)) return 'the anti-robot check failed: try again';
+      if (/not authori[sz]ed|address not allowed/i.test(m)) return 'the server cannot send e-mails to this address yet: its e-mail sender (SMTP) is not set up';
+      if (/error sending|smtp|mail/i.test(m)) return 'the server could not send the e-mail: try again later';
       if (/rate limit|too many/i.test(m)) return 'too many tries: wait a few minutes';
       if (/weak|pwned|leaked|compromised/i.test(m)) return 'this password is too easy to guess or appeared in a leak: choose another one';
       if (/same.*password|different from the old/i.test(m)) return 'choose a password different from the old one';
@@ -100,7 +102,7 @@
     },
     async signOut(everywhere) { await this.sb.auth.signOut({ scope: everywhere ? 'global' : 'local' }); },
     // the answer is the same whether the e-mail has an account or not, so nobody can test which e-mails are registered
-    async resetPassword(email, captchaToken) { this.checkLock(); const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken }); if (error && /rate limit|captcha|network|fetch/i.test(error.message)) throw new Error(this.authError(error)); },
+    async resetPassword(email, captchaToken) { this.checkLock(); const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken }); if (error) { console.warn('password reset', error); throw new Error(this.authError(error)); } }, // Supabase never says whether the e-mail exists, so its errors are safe to show
     async updatePassword(password) { const { error } = await this.sb.auth.updateUser({ password }); if (error) throw new Error(this.authError(error)); this.recovery = false; },
     async fn(body) { const { data, error } = await this.sb.functions.invoke('upload', { body }); if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { } throw new Error(msg); } if (data && data.error) throw new Error(data.error); return data; },
     // ---------- shared API (same calls online and offline) ----------

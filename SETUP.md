@@ -52,6 +52,22 @@ Compte environ 20 minutes. **Ne donne jamais** la clé `service_role` de Supabas
    | `B2_ENDPOINT` | l'endpoint, ex. `s3.eu-central-003.backblazeb2.com` |
    | `MAX_UPLOAD_MB` | `300` (taille max d'un fichier) |
 
+## 3 bis. Envoi des e-mails (obligatoire pour les vrais joueurs)
+
+Sans ce réglage, Supabase n'envoie les e-mails de confirmation et de mot de passe oublié **qu'aux adresses des membres de ton équipe Supabase**, et seulement quelques-uns par heure. Les autres joueurs ne reçoivent rien.
+
+Solution gratuite avec **Brevo** (300 e-mails par jour, pas besoin de nom de domaine) :
+
+1. Crée un compte sur https://www.brevo.com.
+2. **Senders, Domains & Dedicated IPs** > **Senders** > ajoute l'adresse qui enverra les e-mails (ex. ton Gmail) et valide-la.
+3. **SMTP & API** > onglet **SMTP** : note le **serveur** (`smtp-relay.brevo.com`), le **port** (`587`), le **login**, puis **Generate a new SMTP key**.
+4. Dans Supabase : **Authentication** > **Emails** > **SMTP Settings** > **Enable Custom SMTP** :
+   - Sender email : l'adresse validée à l'étape 2 ; Sender name : `wosu!`
+   - Host : `smtp-relay.brevo.com` ; Port : `587` ; Username : le login ; Password : la clé SMTP.
+5. Dans **Authentication** > **Rate Limits**, monte **Rate limit for sending emails** à `30` par heure.
+
+Les premiers e-mails peuvent arriver dans les **spams** : dis aux joueurs d'y jeter un œil.
+
 ## 4. Réglages de sécurité dans Supabase (5 min, recommandé)
 
 Menu **Authentication** :
