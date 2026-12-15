@@ -1,0 +1,37 @@
+/* editor-specific overrides (loaded by editor.js) */
+.ed-bottom { flex-direction: column; height: 138px; }
+#ed-overview { height: 44px; flex: none; width: 100%; display: block; }
+.ed-controls { flex: 1; }
+.ed-ctl-row { height: 46px; flex-wrap: nowrap; overflow: hidden; }
+.ed-ctl-row .grow { flex: 1; }
+.ed-panel { z-index: 5; }
+.ed-side .ed-tool.wide { grid-column: 1 / span 2; }
+.ed-side select, .ed-side input[type=number] { font-size: 12px; }
+.ed-side .ed-row input[type=number].short { width: 60px; }
+.ed-inspector .ins-row input[type=checkbox] { accent-color: var(--pink); }
+.ed-inspector .ins-row select { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 4px; padding: 2px 4px; font-size: 12px; }
+.ed-inspector .ins-hs { display: flex; gap: 4px; }
+.ed-inspector .ins-hs button { flex: 1; font-size: 11px; padding: 3px 0; }
+.ed-tap { font-size: 46px; font-weight: 800; text-align: center; padding: 10px; color: var(--pink-2); font-variant-numeric: tabular-nums; }
+.ed-tap small { display: block; font-size: 13px; color: var(--muted); font-weight: 500; }
+.ed-open-list { max-height: 60vh; overflow: auto; }
+.ed-open-set { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ed-open-set b { display: block; font-size: 15px; }
+.ed-open-set span.a { color: var(--muted); font-size: 12px; }
+.ed-open-set .diffs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ed-kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; font-size: 13px; }
+.ed-kv span:nth-child(even) { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ed-menu .ed-dd div.disabled { opacity: .4; pointer-events: none; }
+.ed-title i { color: var(--pink-2); font-style: normal; }
+.ed-topbar .ed-zoom { flex: none; }
+#ed-objtimeline { cursor: none; }
+.ed-divisor button { min-width: 30px; }
+
+/* osu!-style dropdown entries */
+.ed-menu .ed-dd { max-height: calc(100vh - 60px); overflow-y: auto; }
+.ed-dd div.it { display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: center; }
+.ed-dd div.it .ck { color: var(--pink-2); font-weight: 800; }
+.ed-dd div.it .kb { color: var(--muted); font-size: 11px; }
+.ed-dd div.it.checked .lb { color: #fff; font-weight: 600; }
+.ed-dd div.hd { padding: 6px 12px 2px 38px; font-size: 11px; color: var(--muted); }
+.ed-dd div.hd:hover { background: none; }

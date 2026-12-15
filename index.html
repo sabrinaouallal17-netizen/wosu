@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>wosu!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Exo+2:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/wosu.css">
+<link rel="stylesheet" href="assets/css/editor.css">
+  <link rel="stylesheet" href="assets/css/editor-stable.css">
+  <link rel="stylesheet" href="assets/css/screens.css">
+  <link rel="stylesheet" href="assets/css/select.css">
+  <link rel="stylesheet" href="assets/css/menu.css">
+  <link rel="stylesheet" href="assets/css/dropdown.css">
+  <link rel="stylesheet" href="assets/css/options.css">
+  <link rel="stylesheet" href="assets/css/help.css">
+  <link rel="stylesheet" href="assets/css/cards.css">
+  <link rel="stylesheet" href="assets/css/workshop.css">
+  <link rel="stylesheet" href="assets/css/profile.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff66aa'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23fff' stroke-width='5'/%3E%3C/svg%3E">
+</head>
+<body>
+  <!-- Background layer -->
+  <div id="bg-layer">
+    <img id="bg-img" alt="">
+    <video id="bg-video" muted playsinline preload="auto"></video>
+    <canvas id="sb-canvas"></canvas>
+    <div id="bg-dim"></div>
+  </div>
+
+  <!-- Top toolbar -->
+  <div id="toolbar" class="hidden">
+    <div class="tb-left">
+      <div id="tb-logo" class="tb-btn" title="Main menu"><span class="mini-cookie"></span><b>wosu!</b></div>
+      <div id="tb-settings" class="tb-btn" title="Options (Ctrl+O)"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.73 8.47a.49.49 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></div>
+      <div id="tb-help" class="tb-btn" title="Help"><span>?</span></div>
+    </div>
+    <div class="tb-right">
+      <div id="tb-music">
+        <div class="tb-music-info"><div id="tb-music-title">—</div><div id="tb-music-artist"></div></div>
+        <div class="tb-music-ctl"><button id="tb-prev" title="Previous">⏮</button><button id="tb-play" title="Play/Pause">⏸</button><button id="tb-next" title="Next">⏭</button></div>
+        <div id="tb-music-progress"><div></div></div>
+      </div>
+      <div id="tb-user" class="tb-btn">
+        <div class="tb-avatar"></div>
+        <div class="tb-user-info"><div id="tb-username">Guest</div><div id="tb-userstats">Lv1 · 0pp</div></div>
+      </div>
+      <div id="tb-clock">00:00</div>
+    </div>
+  </div>
+
+  <!-- Screens -->
+  <section id="screen-intro" class="screen active">
+    <div class="intro-box">
+      <div class="intro-logo"><span>wosu!</span></div>
+      <div class="intro-sub">click anywhere to start</div>
+      <div class="intro-credit">published by <b>WOSU! OFFICIALS</b></div>
+    </div>
+  </section>
+
+  <section id="screen-menu" class="screen">
+    <div id="mn-cover"></div>
+    <div class="mn-shade"></div>
+    <header class="mn-head"><button id="mn-brand" class="mn-brand" aria-label="wosu!"><span></span>wosu!</button><span class="grow"></span><button id="mn-user" class="mn-user" title="Your profile"></button><button id="mn-help" class="mn-link">Help</button></header>
+    <nav id="mn-nav" class="mn-nav" aria-label="Main menu">
+      <button class="mn-w" data-act="play"><i></i><span>Play</span><small id="mn-play-sub"></small></button>
+      <button class="mn-w" data-act="workshop"><i></i><span>Workshop</span><small>maps made by players</small></button>
+      <button class="mn-w" data-act="edit"><i></i><span>Edit</span><small>make your own map</small></button>
+      <button class="mn-w" data-act="options"><i></i><span>Options</span><small>audio, cursor, keys</small></button>
+      <button class="mn-w" data-act="exit"><i></i><span>Quit</span><small>see you soon</small></button>
+    </nav>
+    <section class="mn-player" aria-label="Music player">
+      <div id="mn-pcover" class="mn-pcover"></div>
+      <div class="mn-pbody">
+        <div><div class="mn-plabel">Now playing</div><b id="mn-ptitle" class="mn-ptitle"></b><div id="mn-partist" class="mn-partist"></div></div>
+        <div id="mn-viz" class="mn-viz" aria-hidden="true"></div>
+        <div id="mn-prog" class="mn-prog" title="Seek"><div></div></div>
+        <div class="mn-ctl"><button id="mn-prev" class="mn-cb" aria-label="Previous song"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg></button><button id="mn-toggle" class="mn-cb main" aria-label="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button><button id="mn-next" class="mn-cb" aria-label="Next song"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg></button><span id="mn-time" class="mn-time">0:00 / 0:00</span></div>
+      </div>
+    </section>
+    <p class="mn-foot">Beatmaps published by <b>WOSU! OFFICIALS</b></p>
+  </section>
+
+  <section id="screen-select" class="screen">
+    <div id="ss-root"></div>
+    <input type="file" id="ss-import-file" accept=".osz,.zip" multiple hidden>
+    <div id="ss-drop" class="hidden">Drop your .osz files here</div>
+  </section>
+
+  <section id="screen-workshop" class="screen"></section>
+  <section id="screen-profile" class="screen"></section>
+
+  <section id="screen-play" class="screen">
+    <canvas id="game-canvas"></canvas>
+    <div id="pause-menu" class="overlay hidden">
+      <div class="pause-box">
+        <h2>pause</h2>
+        <button class="pbtn continue" data-act="continue">continue</button>
+        <button class="pbtn retry" data-act="retry">retry</button>
+        <button class="pbtn quit" data-act="quit">quit</button>
+      </div>
+    </div>
+    <div id="fail-menu" class="overlay hidden">
+      <div class="fail-box" role="dialog" aria-labelledby="fail-title">
+        <h2 id="fail-title">Failed</h2>
+        <p id="fail-info"></p>
+        <div class="fail-row"><button class="pbtn fbtn retry" data-act="retry">Retry</button><button class="pbtn fbtn ghost quit" data-act="quit">Back to song select</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-results" class="screen"><div id="results-content"></div></section>
+
+  <section id="screen-editor" class="screen"></section>
+
+  <!-- Overlays -->
+  <div id="overlay-settings" class="side-overlay hidden"><div class="side-panel"><div class="side-head"><h2>options</h2><button class="close-x" data-close="overlay-settings">✕</button></div><div id="settings-body"></div></div></div>
+  <div id="overlay-mods" class="modal-overlay hidden"><div id="mods-panel"></div></div>
+  <div id="dialog" class="modal-overlay hidden"><div id="dialog-box"></div></div>
+  <div id="ctxmenu" class="hidden"></div>
+  <div id="toasts" class="sr-only" role="status" aria-live="polite"></div>
+  <canvas id="cursor-trail"></canvas>
+  <div id="cursor"><div class="cur-ring"></div></div>
+
+  <script src="assets/js/util.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/cursor.js"></script>
+  <script src="assets/js/dropdown.js"></script>
+  <script src="assets/js/osu-parser.js"></script>
+  <script src="assets/js/beatmap.js"></script>
+  <script src="assets/js/audio.js"></script>
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/triangles.js"></script>
+  <script src="assets/js/storyboard.js"></script>
+  <script src="assets/js/zip.js"></script>
+  <script src="assets/js/screen.js"></script>
+  <script src="assets/js/shuffle.js"></script>
+  <script src="assets/js/game.js"></script>
+  <script src="assets/js/online.js"></script>
+  <script src="assets/js/cloud.js"></script>
+  <script src="assets/js/profiles.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/cards.js"></script>
+  <script src="assets/js/workshop.js"></script>
+  <script src="assets/js/comments.js"></script>
+  <script src="assets/js/customize.js"></script>
+  <script src="assets/js/profile.js"></script>
+  <script src="assets/js/editor.js"></script>
+  <script src="assets/js/editor-panels.js"></script>
+  <script src="assets/js/editor-menus.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>

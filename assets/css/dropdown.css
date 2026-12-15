@@ -1,0 +1,46 @@
+/* WOSU! - dropdowns ("large touch" style), used everywhere */
+select.dd-native { display: none !important; }
+.dd-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: 44px; max-width: 100%; padding: 0 16px 0 18px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .12); background: #2a2238; color: var(--text); font: 600 14px var(--font); white-space: nowrap; transition: background .15s, border-color .15s; }
+.dd-trigger:hover { background: #33294a; }
+.dd-trigger.open { border-color: var(--pink); }
+.dd-trigger .ico { flex: none; color: var(--muted); transition: transform .15s; }
+.dd-trigger.open .ico { transform: rotate(180deg); }
+.dd-tlabel { overflow: hidden; text-overflow: ellipsis; }
+.dd-trigger:disabled { opacity: .5; }
+/* compact triggers inside dense panels (editor, song setup, settings) */
+.ed-side .dd-trigger, .ed-panel .dd-trigger, .ed-row .dd-trigger, .ed-inspector .dd-trigger, #dialog .dd-trigger, .os-panel .dd-trigger { height: 36px; border-radius: 12px; font-size: 13px; padding: 0 10px 0 12px; width: 100%; }
+.ed-table .dd-trigger { height: 30px; border-radius: 9px; font-size: 12px; min-width: 96px; }
+.sc-top .dd-trigger { background: rgba(10, 8, 15, .62); border-color: var(--line-2); backdrop-filter: blur(10px); }
+
+.dd-panel { position: fixed; z-index: 500; box-sizing: border-box; min-width: 200px; max-width: min(400px, calc(100vw - 24px)); padding: 8px; border-radius: 24px; background: #221c2e; border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; font-family: var(--font); color: var(--text); animation: ddIn .14s ease-out; }
+@keyframes ddIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.dd-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 16px; border: 0; background: none; color: #e2d9ee; font: 600 16px var(--font); text-align: left; width: 100%; flex: none; }
+.dd-row.active { background: rgba(255, 255, 255, .07); }
+.dd-row.checked { background: var(--pink); color: var(--ink); }
+.dd-row.checked.active { background: #ff7ab5; }
+.dd-row.rich { padding: 10px 12px; }
+.dd-row.danger { color: #ff8a9e; }
+.dd-row.disabled { opacity: .4; }
+.dd-ic { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.dd-ic.pink { background: rgba(255, 102, 170, .2); color: #ff8cc6; }
+.dd-ic.yellow { background: rgba(255, 194, 76, .18); color: #ffd27a; }
+.dd-ic.cyan { background: rgba(92, 225, 255, .16); color: #7fe6ef; }
+.dd-ic.violet { background: rgba(176, 108, 255, .18); color: #c89bff; }
+.dd-ic.green { background: rgba(123, 217, 122, .18); color: #9ff09e; }
+.dd-ic.red { background: rgba(255, 78, 111, .16); color: #ff8a9e; }
+.dd-txt { display: flex; flex-direction: column; min-width: 0; }
+.dd-txt b { font-size: 16px; font-weight: 700; }
+.dd-txt small { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+.dd-row.checked .dd-txt small { color: #4a2a3c; }
+.dd-key { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.dd-check { margin-left: auto; display: flex; padding-left: 12px; }
+.dd-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 6px 8px; flex: none; }
+.dd-head { padding: 8px 14px 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+
+/* editor menu bar dropdowns in the same language (denser rows because the lists are long) */
+.ed-menu .ed-dd { border-radius: 20px; background: #221c2e; border: 1px solid rgba(255, 255, 255, .08); padding: 8px; top: calc(100% + 6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); min-width: 280px; }
+.ed-dd div.it { min-height: 38px; border-radius: 12px; padding: 0 12px; font-size: 14px; font-weight: 600; color: #e2d9ee; }
+.ed-dd div.it:hover { background: rgba(255, 255, 255, .07); }
+.ed-dd div.it.checked { background: rgba(255, 102, 170, .16); color: #ffb3d6; }
+.ed-dd div.sep { margin: 6px 8px; }
+.ed-dd div.hd { padding: 8px 12px 4px 40px; font-size: 12px; font-weight: 700; }
